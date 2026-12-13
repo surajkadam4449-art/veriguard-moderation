@@ -1,0 +1,200 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Public workspace profile and moderator capacity attributes without PII.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "displayName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "role": { "type": "string", "enum": ["admin", "moderator", "user"] },
+        "language": { "type": "string", "enum": ["en", "hi", "mr"] },
+        "specialties": { "type": "array", "description": "Up to 10 moderation category specialties." },
+        "activeWorkload": { "type": "integer" },
+        "accuracyScore": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "displayName", "role", "language", "createdAt", "updatedAt"]
+    },
+    "UserPrivateInfo": {
+      "title": "UserPrivateInfo",
+      "description": "Isolated PII and notification preferences for a user.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "email": { "type": "string", "format": "email", "maxLength": 200 },
+        "emailAlertsEnabled": { "type": "boolean" },
+        "highRiskAlertsOnly": { "type": "boolean" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "email", "emailAlertsEnabled", "highRiskAlertsOnly", "updatedAt"]
+    },
+    "RoleMarker": {
+      "title": "RoleMarker",
+      "description": "Trusted RBAC marker document in admins or moderators collection.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "grantedBy": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "grantedBy", "createdAt"]
+    },
+    "ModerationCase": {
+      "title": "ModerationCase",
+      "description": "Normalized multi-platform content item and AI explainable risk assessment.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "platform": { "type": "string", "enum": ["Website", "Instagram", "Facebook", "YouTube", "TikTok", "X", "Reddit", "Discord"] },
+        "contentType": { "type": "string", "enum": ["text", "image", "video", "comment"] },
+        "textContent": { "type": "string", "maxLength": 5000 },
+        "ocrText": { "type": "string", "maxLength": 3000 },
+        "authorHandle": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "originalUrl": { "type": "string", "maxLength": 500 },
+        "language": { "type": "string", "enum": ["en", "hi", "mr"] },
+        "detectedCategory": { "type": "string", "maxLength": 120 },
+        "riskScore": { "type": "number" },
+        "riskLevel": { "type": "string", "enum": ["Low", "Medium", "High"] },
+        "explanation": { "type": "string", "maxLength": 2000 },
+        "signals": { "type": "array", "description": "Up to 10 triggered policy signals." },
+        "piiDetected": { "type": "array", "description": "Up to 10 detected PII entity types." },
+        "misinformationVerdict": { "type": "string", "maxLength": 300 },
+        "deepfakeProbability": { "type": "number" },
+        "duplicateGroupId": { "type": "string", "maxLength": 128 },
+        "status": { "type": "string", "enum": ["pending", "approved", "rejected", "escalated", "appealed"] },
+        "assignedModeratorId": { "type": "string", "maxLength": 128 },
+        "assignedModeratorName": { "type": "string", "maxLength": 120 },
+        "submittedByUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "platformActionSupported": { "type": "boolean" },
+        "platformActionTaken": { "type": "string", "maxLength": 120 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "platform", "contentType", "authorHandle", "language", "detectedCategory", "riskScore", "riskLevel", "explanation", "status", "submittedByUid", "platformActionSupported", "createdAt", "updatedAt"]
+    },
+    "PlatformAccount": {
+      "title": "PlatformAccount",
+      "description": "Authorized social platform integration configuration and sync telemetry.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "platform": { "type": "string", "enum": ["Website", "Instagram", "Facebook", "YouTube", "TikTok", "X", "Reddit", "Discord"] },
+        "accountHandle": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "oauthStatus": { "type": "string", "enum": ["native_active", "awaiting_oauth_credentials", "configured_sandbox", "paused"] },
+        "apiTier": { "type": "string", "maxLength": 120 },
+        "automatedActionsSupported": { "type": "boolean" },
+        "rateLimitRemaining": { "type": "integer" },
+        "ownerUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "platform", "accountHandle", "oauthStatus", "apiTier", "automatedActionsSupported", "rateLimitRemaining", "ownerUid", "updatedAt"]
+    },
+    "ReportAppeal": {
+      "title": "ReportAppeal",
+      "description": "User abuse reports and moderation decision appeals.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "type": { "type": "string", "enum": ["report", "appeal"] },
+        "caseId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "submittedByUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "submittedByName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "reason": { "type": "string", "minLength": 5, "maxLength": 1500 },
+        "status": { "type": "string", "enum": ["open", "under_review", "upheld", "overturned"] },
+        "resolutionNote": { "type": "string", "maxLength": 1000 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "type", "caseId", "submittedByUid", "submittedByName", "reason", "status", "createdAt", "updatedAt"]
+    },
+    "ModelFeedback": {
+      "title": "ModelFeedback",
+      "description": "Human moderator feedback on AI predictions for drift monitoring and retraining.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "caseId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "reviewerUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "aiPredictedLevel": { "type": "string", "enum": ["Low", "Medium", "High"] },
+        "verdict": { "type": "string", "enum": ["accurate", "false_positive", "false_negative"] },
+        "notes": { "type": "string", "maxLength": 1000 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "caseId", "reviewerUid", "aiPredictedLevel", "verdict", "createdAt"]
+    },
+    "AuditLog": {
+      "title": "AuditLog",
+      "description": "Immutable moderation and integration action audit log.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "actorUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "actorName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "action": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "targetId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "details": { "type": "string", "maxLength": 1000 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "actorUid", "actorName", "action", "targetId", "details", "createdAt"]
+    },
+    "Notification": {
+      "title": "Notification",
+      "description": "Real-time user and moderator alert.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "targetUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "title": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "message": { "type": "string", "minLength": 1, "maxLength": 600 },
+        "severity": { "type": "string", "enum": ["info", "warning", "critical"] },
+        "read": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "targetUid", "title", "message", "severity", "read", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Non-PII workspace user profiles."
+    },
+    "/users/{userId}/private/{docId}": {
+      "schema": { "$ref": "#/entities/UserPrivateInfo" },
+      "description": "Isolated PII email and alert preferences."
+    },
+    "/admins/{userId}": {
+      "schema": { "$ref": "#/entities/RoleMarker" },
+      "description": "Trusted admin role membership markers."
+    },
+    "/moderators/{userId}": {
+      "schema": { "$ref": "#/entities/RoleMarker" },
+      "description": "Trusted moderator role membership markers."
+    },
+    "/moderationCases/{caseId}": {
+      "schema": { "$ref": "#/entities/ModerationCase" },
+      "description": "Normalized multi-platform content moderation cases."
+    },
+    "/platformAccounts/{accountId}": {
+      "schema": { "$ref": "#/entities/PlatformAccount" },
+      "description": "Connected social platform configuration and API status."
+    },
+    "/reportsAppeals/{recordId}": {
+      "schema": { "$ref": "#/entities/ReportAppeal" },
+      "description": "User abuse reports and moderation appeals."
+    },
+    "/modelFeedback/{feedbackId}": {
+      "schema": { "$ref": "#/entities/ModelFeedback" },
+      "description": "Human-in-the-loop feedback for model retraining."
+    },
+    "/auditLogs/{logId}": {
+      "schema": { "$ref": "#/entities/AuditLog" },
+      "description": "Append-only audit trail of moderation decisions."
+    },
+    "/notifications/{notifId}": {
+      "schema": { "$ref": "#/entities/Notification" },
+      "description": "User and moderator notifications."
+    }
+  }
+}

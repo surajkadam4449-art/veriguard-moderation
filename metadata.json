@@ -1,0 +1,6 @@
+{
+  "name": "VeriGuard Moderation",
+  "description": "AI-Assisted Multi-Platform Content Moderation System with explainable risk scoring, multilingual EN/HI/MR support, OCR, deepfake provenance, and human-in-the-loop governance.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

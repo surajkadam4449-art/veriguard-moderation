@@ -1,0 +1,345 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global safety net: deny everything by default
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isAdmin() {
+      return isVerified() && (
+        request.auth.token.email == 'semester53rd@gmail.com' ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isModerator() {
+      return isVerified() && (
+        isAdmin() ||
+        exists(/databases/$(database)/documents/moderators/$(request.auth.uid))
+      );
+    }
+
+    function isValidStringList(listVal, maxLen) {
+      return listVal is list && listVal.size() <= maxLen && (listVal.size() == 0 || (listVal[0] is string && listVal[0].size() <= 120));
+    }
+
+    function isValidUserProfile(data) {
+      return data.keys().hasAll(['uid', 'displayName', 'role', 'language', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'displayName', 'role', 'language', 'specialties', 'activeWorkload', 'accuracyScore', 'createdAt', 'updatedAt'])
+        && isValidId(data.uid)
+        && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 120
+        && data.role in ['admin', 'moderator', 'user']
+        && data.language in ['en', 'hi', 'mr']
+        && (!('specialties' in data) || isValidStringList(data.specialties, 10))
+        && (!('activeWorkload' in data) || (data.activeWorkload is int && data.activeWorkload >= 0 && data.activeWorkload <= 500))
+        && (!('accuracyScore' in data) || (data.accuracyScore is number && data.accuracyScore >= 0 && data.accuracyScore <= 100));
+    }
+
+    function isValidUserPrivate(data) {
+      return data.keys().hasAll(['uid', 'email', 'emailAlertsEnabled', 'highRiskAlertsOnly', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'email', 'emailAlertsEnabled', 'highRiskAlertsOnly', 'updatedAt'])
+        && isValidId(data.uid)
+        && data.email is string && data.email.size() >= 3 && data.email.size() <= 200
+        && data.emailAlertsEnabled is bool
+        && data.highRiskAlertsOnly is bool;
+    }
+
+    function isValidRoleMarker(data) {
+      return data.keys().hasAll(['uid', 'grantedBy', 'createdAt'])
+        && data.keys().hasOnly(['uid', 'grantedBy', 'createdAt'])
+        && isValidId(data.uid)
+        && data.grantedBy is string && data.grantedBy.size() >= 1 && data.grantedBy.size() <= 128;
+    }
+
+    function isValidModerationCase(data) {
+      return data.keys().hasAll([
+          'id', 'platform', 'contentType', 'authorHandle', 'language',
+          'detectedCategory', 'riskScore', 'riskLevel', 'explanation',
+          'status', 'submittedByUid', 'platformActionSupported', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'platform', 'contentType', 'textContent', 'ocrText', 'authorHandle',
+          'originalUrl', 'language', 'detectedCategory', 'riskScore', 'riskLevel',
+          'explanation', 'signals', 'piiDetected', 'misinformationVerdict',
+          'deepfakeProbability', 'duplicateGroupId', 'status', 'assignedModeratorId',
+          'assignedModeratorName', 'submittedByUid', 'platformActionSupported',
+          'platformActionTaken', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.id)
+        && data.platform in ['Website', 'Instagram', 'Facebook', 'YouTube', 'TikTok', 'X', 'Reddit', 'Discord']
+        && data.contentType in ['text', 'image', 'video', 'comment']
+        && (!('textContent' in data) || (data.textContent is string && data.textContent.size() <= 5000))
+        && (!('ocrText' in data) || (data.ocrText is string && data.ocrText.size() <= 3000))
+        && data.authorHandle is string && data.authorHandle.size() >= 1 && data.authorHandle.size() <= 120
+        && (!('originalUrl' in data) || (data.originalUrl is string && data.originalUrl.size() <= 500))
+        && data.language in ['en', 'hi', 'mr']
+        && data.detectedCategory is string && data.detectedCategory.size() >= 1 && data.detectedCategory.size() <= 120
+        && data.riskScore is number && data.riskScore >= 0 && data.riskScore <= 100
+        && data.riskLevel in ['Low', 'Medium', 'High']
+        && data.explanation is string && data.explanation.size() >= 1 && data.explanation.size() <= 2000
+        && (!('signals' in data) || isValidStringList(data.signals, 10))
+        && (!('piiDetected' in data) || isValidStringList(data.piiDetected, 10))
+        && (!('misinformationVerdict' in data) || (data.misinformationVerdict is string && data.misinformationVerdict.size() <= 300))
+        && (!('deepfakeProbability' in data) || (data.deepfakeProbability is number && data.deepfakeProbability >= 0 && data.deepfakeProbability <= 100))
+        && (!('duplicateGroupId' in data) || (data.duplicateGroupId is string && data.duplicateGroupId.size() <= 128))
+        && data.status in ['pending', 'approved', 'rejected', 'escalated', 'appealed']
+        && (!('assignedModeratorId' in data) || (data.assignedModeratorId is string && data.assignedModeratorId.size() <= 128))
+        && (!('assignedModeratorName' in data) || (data.assignedModeratorName is string && data.assignedModeratorName.size() <= 120))
+        && isValidId(data.submittedByUid)
+        && data.platformActionSupported is bool
+        && (!('platformActionTaken' in data) || (data.platformActionTaken is string && data.platformActionTaken.size() <= 120));
+    }
+
+    function isValidPlatformAccount(data) {
+      return data.keys().hasAll([
+          'id', 'platform', 'accountHandle', 'oauthStatus', 'apiTier',
+          'automatedActionsSupported', 'rateLimitRemaining', 'ownerUid', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'platform', 'accountHandle', 'oauthStatus', 'apiTier',
+          'automatedActionsSupported', 'rateLimitRemaining', 'ownerUid', 'updatedAt'
+        ])
+        && isValidId(data.id)
+        && data.platform in ['Website', 'Instagram', 'Facebook', 'YouTube', 'TikTok', 'X', 'Reddit', 'Discord']
+        && data.accountHandle is string && data.accountHandle.size() >= 1 && data.accountHandle.size() <= 120
+        && data.oauthStatus in ['native_active', 'awaiting_oauth_credentials', 'configured_sandbox', 'paused']
+        && data.apiTier is string && data.apiTier.size() >= 1 && data.apiTier.size() <= 120
+        && data.automatedActionsSupported is bool
+        && data.rateLimitRemaining is int && data.rateLimitRemaining >= 0 && data.rateLimitRemaining <= 1000000
+        && isValidId(data.ownerUid);
+    }
+
+    function isValidReportAppeal(data) {
+      return data.keys().hasAll([
+          'id', 'type', 'caseId', 'submittedByUid', 'submittedByName',
+          'reason', 'status', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'type', 'caseId', 'submittedByUid', 'submittedByName',
+          'reason', 'status', 'resolutionNote', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.id)
+        && data.type in ['report', 'appeal']
+        && isValidId(data.caseId)
+        && isValidId(data.submittedByUid)
+        && data.submittedByName is string && data.submittedByName.size() >= 1 && data.submittedByName.size() <= 120
+        && data.reason is string && data.reason.size() >= 5 && data.reason.size() <= 1500
+        && data.status in ['open', 'under_review', 'upheld', 'overturned']
+        && (!('resolutionNote' in data) || (data.resolutionNote is string && data.resolutionNote.size() <= 1000));
+    }
+
+    function isValidModelFeedback(data) {
+      return data.keys().hasAll(['id', 'caseId', 'reviewerUid', 'aiPredictedLevel', 'verdict', 'createdAt'])
+        && data.keys().hasOnly(['id', 'caseId', 'reviewerUid', 'aiPredictedLevel', 'verdict', 'notes', 'createdAt'])
+        && isValidId(data.id)
+        && isValidId(data.caseId)
+        && isValidId(data.reviewerUid)
+        && data.aiPredictedLevel in ['Low', 'Medium', 'High']
+        && data.verdict in ['accurate', 'false_positive', 'false_negative']
+        && (!('notes' in data) || (data.notes is string && data.notes.size() <= 1000));
+    }
+
+    function isValidAuditLog(data) {
+      return data.keys().hasAll(['id', 'actorUid', 'actorName', 'action', 'targetId', 'details', 'createdAt'])
+        && data.keys().hasOnly(['id', 'actorUid', 'actorName', 'action', 'targetId', 'details', 'createdAt'])
+        && isValidId(data.id)
+        && isValidId(data.actorUid)
+        && data.actorName is string && data.actorName.size() >= 1 && data.actorName.size() <= 120
+        && data.action is string && data.action.size() >= 1 && data.action.size() <= 120
+        && data.targetId is string && data.targetId.size() >= 1 && data.targetId.size() <= 128
+        && data.details is string && data.details.size() <= 1000;
+    }
+
+    function isValidNotification(data) {
+      return data.keys().hasAll(['id', 'targetUid', 'title', 'message', 'severity', 'read', 'createdAt'])
+        && data.keys().hasOnly(['id', 'targetUid', 'title', 'message', 'severity', 'read', 'createdAt'])
+        && isValidId(data.id)
+        && isValidId(data.targetUid)
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 160
+        && data.message is string && data.message.size() >= 1 && data.message.size() <= 600
+        && data.severity in ['info', 'warning', 'critical']
+        && data.read is bool;
+    }
+
+    // Connection check doc
+    match /test/{docId} {
+      allow get: if isSignedIn() && docId == 'connection';
+    }
+
+    // User Profiles (non-PII)
+    match /users/{userId} {
+      allow get: if isSignedIn() && isValidId(userId) && (isOwner(userId) || isModerator());
+      allow list: if isModerator();
+      allow create: if isVerified() && isValidId(userId) && isValidUserProfile(incoming())
+        && incoming().uid == userId
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && (
+          (isOwner(userId) && incoming().role == 'user') ||
+          isAdmin()
+        );
+      allow update: if isVerified() && isValidId(userId) && isValidUserProfile(incoming())
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          (isOwner(userId) && incoming().role == existing().role && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'language', 'specialties', 'updatedAt'])) ||
+          isAdmin()
+        );
+      allow delete: if isAdmin() && isValidId(userId);
+
+      // Isolated PII subcollection
+      match /private/{docId} {
+        allow get: if isSignedIn() && isValidId(userId) && isValidId(docId) && (isOwner(userId) || isAdmin());
+        allow create: if isVerified() && isValidId(userId) && isValidId(docId) && docId == 'info'
+          && isOwner(userId) && isValidUserPrivate(incoming())
+          && incoming().uid == userId
+          && incoming().updatedAt == request.time;
+        allow update: if isVerified() && isValidId(userId) && isValidId(docId) && docId == 'info'
+          && isOwner(userId) && isValidUserPrivate(incoming())
+          && incoming().uid == existing().uid
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly(['email', 'emailAlertsEnabled', 'highRiskAlertsOnly', 'updatedAt']);
+        allow delete: if isAdmin() && isValidId(userId) && isValidId(docId);
+      }
+    }
+
+    // RBAC marker collections
+    match /admins/{userId} {
+      allow get: if isSignedIn() && isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow create, update: if isAdmin() && isValidId(userId) && isValidRoleMarker(incoming()) && incoming().uid == userId && incoming().createdAt == request.time;
+      allow delete: if isAdmin() && isValidId(userId);
+    }
+
+    match /moderators/{userId} {
+      allow get: if isSignedIn() && isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin();
+      allow create, update: if isAdmin() && isValidId(userId) && isValidRoleMarker(incoming()) && incoming().uid == userId && incoming().createdAt == request.time;
+      allow delete: if isAdmin() && isValidId(userId);
+    }
+
+    // Moderation Cases
+    match /moderationCases/{caseId} {
+      allow get: if isSignedIn() && isValidId(caseId) && (isModerator() || existing().submittedByUid == request.auth.uid);
+      allow list: if isSignedIn() && (isModerator() || resource.data.submittedByUid == request.auth.uid);
+      allow create: if isVerified() && isValidId(caseId) && isValidModerationCase(incoming())
+        && incoming().id == caseId
+        && incoming().submittedByUid == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerified() && isValidId(caseId) && isValidModerationCase(incoming())
+        && incoming().id == existing().id
+        && incoming().submittedByUid == existing().submittedByUid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin() ||
+          (isModerator() && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'assignedModeratorId', 'assignedModeratorName', 'platformActionTaken', 'updatedAt'])) ||
+          (existing().submittedByUid == request.auth.uid && existing().status == 'rejected' && incoming().status == 'appealed' && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']))
+        );
+      allow delete: if isAdmin() && isValidId(caseId);
+    }
+
+    // Platform Accounts
+    match /platformAccounts/{accountId} {
+      allow get: if isSignedIn() && isValidId(accountId) && (isModerator() || existing().ownerUid == request.auth.uid);
+      allow list: if isSignedIn() && (isModerator() || resource.data.ownerUid == request.auth.uid);
+      allow create: if isAdmin() && isValidId(accountId) && isValidPlatformAccount(incoming())
+        && incoming().id == accountId
+        && incoming().ownerUid == request.auth.uid
+        && incoming().updatedAt == request.time;
+      allow update: if isAdmin() && isValidId(accountId) && isValidPlatformAccount(incoming())
+        && incoming().id == existing().id
+        && incoming().ownerUid == existing().ownerUid
+        && incoming().updatedAt == request.time;
+      allow delete: if isAdmin() && isValidId(accountId);
+    }
+
+    // Reports & Appeals
+    match /reportsAppeals/{recordId} {
+      allow get: if isSignedIn() && isValidId(recordId) && (isModerator() || existing().submittedByUid == request.auth.uid);
+      allow list: if isSignedIn() && (isModerator() || resource.data.submittedByUid == request.auth.uid);
+      allow create: if isVerified() && isValidId(recordId) && isValidReportAppeal(incoming())
+        && incoming().id == recordId
+        && incoming().submittedByUid == request.auth.uid
+        && incoming().status == 'open'
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerified() && isValidId(recordId) && isValidReportAppeal(incoming())
+        && incoming().id == existing().id
+        && incoming().submittedByUid == existing().submittedByUid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin() ||
+          (isModerator() && !(existing().status in ['upheld', 'overturned']) && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'resolutionNote', 'updatedAt']))
+        );
+      allow delete: if isAdmin() && isValidId(recordId);
+    }
+
+    // Model Feedback
+    match /modelFeedback/{feedbackId} {
+      allow get: if isModerator() && isValidId(feedbackId);
+      allow list: if isModerator();
+      allow create: if isModerator() && isValidId(feedbackId) && isValidModelFeedback(incoming())
+        && incoming().id == feedbackId
+        && incoming().reviewerUid == request.auth.uid
+        && incoming().createdAt == request.time;
+      allow update, delete: if isAdmin() && isValidId(feedbackId);
+    }
+
+    // Audit Logs (Append-Only)
+    match /auditLogs/{logId} {
+      allow get: if isModerator() && isValidId(logId);
+      allow list: if isModerator();
+      allow create: if isVerified() && isValidId(logId) && isValidAuditLog(incoming())
+        && incoming().id == logId
+        && incoming().actorUid == request.auth.uid
+        && incoming().createdAt == request.time;
+      allow update, delete: if false;
+    }
+
+    // Notifications
+    match /notifications/{notifId} {
+      allow get: if isSignedIn() && isValidId(notifId) && (existing().targetUid == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (resource.data.targetUid == request.auth.uid || isAdmin());
+      allow create: if isVerified() && isValidId(notifId) && isValidNotification(incoming())
+        && incoming().id == notifId
+        && (isModerator() || incoming().targetUid == request.auth.uid)
+        && incoming().createdAt == request.time;
+      allow update: if isVerified() && isValidId(notifId) && isValidNotification(incoming())
+        && incoming().id == existing().id
+        && incoming().targetUid == existing().targetUid
+        && incoming().createdAt == existing().createdAt
+        && (existing().targetUid == request.auth.uid || isAdmin())
+        && incoming().diff(existing()).affectedKeys().hasOnly(['read']);
+      allow delete: if isAdmin() && isValidId(notifId);
+    }
+  }
+}
