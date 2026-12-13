@@ -10,6 +10,7 @@ import {
   detectPiiPatterns,
   findCoordinatedSpamClusters,
   getDefaultRouteForRole,
+  sanitizeExternalUrl,
   smartAssignModerator,
 } from './moderationLogic';
 import type { ModerationCase, ModelFeedbackItem, ModeratorProfile } from '../types/moderation';
@@ -156,4 +157,13 @@ test('canAccessRoute allows demo exploration while enforcing strict RBAC in live
   assert.equal(getDefaultRouteForRole('moderator'), 'moderator-dashboard');
   assert.equal(getDefaultRouteForRole('user'), 'user-dashboard');
 });
+
+test('sanitizeExternalUrl allows http/https and blocks javascript/data schemes', () => {
+  assert.equal(sanitizeExternalUrl('https://instagram.com/p/demo'), 'https://instagram.com/p/demo');
+  assert.equal(sanitizeExternalUrl('http://example.com/path'), 'http://example.com/path');
+  assert.equal(sanitizeExternalUrl('javascript:alert(1)'), null);
+  assert.equal(sanitizeExternalUrl('data:text/html,<script>alert(1)</script>'), null);
+  assert.equal(sanitizeExternalUrl('not-a-valid-url'), null);
+});
+
 

@@ -37,6 +37,7 @@ import {
   computeRepeatOffenderScores,
   findCoordinatedSpamClusters,
   getDefaultRouteForRole,
+  sanitizeExternalUrl,
   smartAssignModerator,
   type RiskThresholds,
   type WorkspaceMode,
@@ -245,6 +246,11 @@ export function ModerationProvider({ children }: { children: React.ReactNode }) 
 
   // Auth listener + Firestore user profile hydration
   useEffect(() => {
+    if (!auth || !db) {
+      setAuthReady(true);
+      return;
+    }
+    const firestore = db;
     const unsubscribe = onAuthStateChanged(auth, async (firebaseUser) => {
       setUser(firebaseUser);
       setAuthReady(true);
@@ -266,7 +272,7 @@ export function ModerationProvider({ children }: { children: React.ReactNode }) 
       let resolvedRole: UserRole = isBootstrapAdmin ? 'admin' : 'user';
 
       try {
-        const profileRef = doc(db, 'users', firebaseUser.uid);
+        const profileRef = doc(firestore, 'users', firebaseUser.uid);
         const snap = await getDoc(profileRef);
 
         if (!snap.exists()) {
@@ -282,7 +288,7 @@ export function ModerationProvider({ children }: { children: React.ReactNode }) 
             createdAt: serverTimestamp(),
             updatedAt: serverTimestamp(),
           });
-          await setDoc(doc(db, 'users', firebaseUser.uid, 'private', 'info'), {
+          await setDoc(doc(firestore, 'users', firebaseUser.uid, 'private', 'info'), {
             uid: firebaseUser.uid,
             email: firebaseUser.email ?? 'member@example.com',
             emailAlertsEnabled: true,
@@ -315,9 +321,9 @@ export function ModerationProvider({ children }: { children: React.ReactNode }) 
         // Load persisted moderation cases scoped cleanly to resolved role
         const casesQuery =
           resolvedRole === 'admin' || resolvedRole === 'moderator'
-            ? query(collection(db, 'moderationCases'), orderBy('createdAt', 'desc'), limit(50))
+            ? query(collection(firestore, 'moderationCases'), orderBy('createdAt', 'desc'), limit(50))
             : query(
-                collection(db, 'moderationCases'),
+                collection(firestore, 'moderationCases'),
                 where('submittedByUid', '==', firebaseUser.uid),
                 limit(50),
               );
@@ -360,9 +366,9 @@ export function ModerationProvider({ children }: { children: React.ReactNode }) 
 
         const appealsQuery =
           resolvedRole === 'admin' || resolvedRole === 'moderator'
-            ? query(collection(db, 'reportsAppeals'), orderBy('createdAt', 'desc'), limit(50))
+            ? query(collection(firestore, 'reportsAppeals'), orderBy('createdAt', 'desc'), limit(50))
             : query(
-                collection(db, 'reportsAppeals'),
+                collection(firestore, 'reportsAppeals'),
                 where('submittedByUid', '==', firebaseUser.uid),
                 limit(50),
               );
@@ -394,12 +400,19 @@ export function ModerationProvider({ children }: { children: React.ReactNode }) 
   }, []);
 
   const signInWithGoogle = async () => {
+    if (!auth) {
+      throw new Error(
+        'Firebase authentication is not configured in this environment. Add firebase-applet-config.json or VITE_FIREBASE_* variables.',
+      );
+    }
     const provider = new GoogleAuthProvider();
     await signInWithPopup(auth, provider);
   };
 
   const signOutUser = async () => {
-    await signOut(auth);
+    if (auth) {
+      await signOut(auth);
+    }
     setWorkspaceMode('demo');
     setRoute('landing');
   };
@@ -447,7 +460,7 @@ export function ModerationProvider({ children }: { children: React.ReactNode }) 
       createdAt: new Date().toISOString(),
     };
     setActiveAuditLogs((prev) => [entry, ...prev]);
-    if (workspaceMode === 'live' && user?.emailVerified) {
+    if (workspaceMode === 'live' && user?.emailVerified && db) {
       try {
         await setDoc(doc(db, 'auditLogs', entry.id), {
           id: entry.id,
@@ -512,7 +525,7 @@ export function ModerationProvider({ children }: { children: React.ReactNode }) 
       mediaPreviewUrl: input.sampleAssetPath || (input.imageBase64 ? `data:${input.imageMimeType};base64,${input.imageBase64.replace(/^data:[^;]+;base64,/, '')}` : undefined),
       authorHandle: input.authorHandle.trim() || '@community_member',
       originalUrl:
-        input.originalUrl?.trim() ||
+        sanitizeExternalUrl(input.originalUrl) ||
         `https://${input.platform.toLowerCase()}.com/content/${caseId}`,
       language: analysis.language,
       detectedCategory: analysis.detectedCategory,
@@ -558,7 +571,7 @@ export function ModerationProvider({ children }: { children: React.ReactNode }) 
       ]);
     }
 
-    if (workspaceMode === 'live' && user?.emailVerified) {
+    if (workspaceMode === 'live' && user?.emailVerified && db) {
       try {
         await setDoc(doc(db, 'moderationCases', caseId), {
           id: caseId,
@@ -621,6 +634,7 @@ export function ModerationProvider({ children }: { children: React.ReactNode }) 
     if (
       workspaceMode === 'live' &&
       user?.emailVerified &&
+      db &&
       (actualRole === 'admin' || actualRole === 'moderator')
     ) {
       try {
@@ -700,7 +714,7 @@ export function ModerationProvider({ children }: { children: React.ReactNode }) 
       );
     }
 
-    if (workspaceMode === 'live' && user?.emailVerified) {
+    if (workspaceMode === 'live' && user?.emailVerified && db) {
       try {
         await setDoc(doc(db, 'reportsAppeals', recordId), {
           id: recordId,
@@ -831,7 +845,9 @@ export function ModerationProvider({ children }: { children: React.ReactNode }) 
       textContent: data.normalizedPayload.textContent,
       ocrText: data.analysis.ocrText,
       authorHandle: data.normalizedPayload.authorHandle,
-      originalUrl: data.normalizedPayload.originalUrl,
+      originalUrl:
+        sanitizeExternalUrl(data.normalizedPayload.originalUrl) ||
+        `https://${data.normalizedPayload.platform.toLowerCase()}.com/content/${caseId}`,
       language: data.analysis.language,
       detectedCategory: data.analysis.detectedCategory,
       riskScore: data.analysis.riskScore,
@@ -888,7 +904,7 @@ export function ModerationProvider({ children }: { children: React.ReactNode }) 
   const updateProfilePreferences = async (name: string, language: LanguageCode) => {
     setDisplayName(name.trim() || displayName);
     setUiLanguage(language);
-    if (user?.emailVerified) {
+    if (user?.emailVerified && db) {
       try {
         await updateDoc(doc(db, 'users', user.uid), {
           displayName: name.trim().slice(0, 120),

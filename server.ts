@@ -5,8 +5,10 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { GoogleGenAI, ThinkingLevel, Type } from '@google/genai';
 import { createServer as createViteServer } from 'vite';
-import { classifyRiskLevel, detectPiiPatterns } from './src/utils/moderationLogic.ts';
+import { classifyRiskLevel, detectPiiPatterns, sanitizeExternalUrl } from './src/utils/moderationLogic.ts';
 import type { LanguageCode, PlatformName } from './src/types/moderation.ts';
+
+const ALLOWED_IMAGE_MIME_TYPES = new Set(['image/png', 'image/jpeg', 'image/webp', 'image/gif']);
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -99,7 +101,7 @@ async function runModerationPipeline(body: AnalyzeRequestBody) {
 
   const parts: Array<{ text: string } | { inlineData: { mimeType: string; data: string } }> = [];
 
-  if (body.imageBase64 && body.imageMimeType) {
+  if (body.imageBase64 && body.imageMimeType && ALLOWED_IMAGE_MIME_TYPES.has(body.imageMimeType)) {
     parts.push({
       inlineData: {
         mimeType: body.imageMimeType,
@@ -120,7 +122,7 @@ async function runModerationPipeline(body: AnalyzeRequestBody) {
 
   if (Array.isArray(body.videoFrames) && body.videoFrames.length > 0) {
     for (const frame of body.videoFrames.slice(0, 4)) {
-      if (frame.base64 && frame.mimeType) {
+      if (frame.base64 && frame.mimeType && ALLOWED_IMAGE_MIME_TYPES.has(frame.mimeType)) {
         parts.push({
           inlineData: {
             mimeType: frame.mimeType,
@@ -359,8 +361,8 @@ async function startServer() {
           platform,
           contentType: contentType ?? 'comment',
           authorHandle: authorHandle?.trim() || '@external_user',
-          originalUrl: originalUrl?.trim() || `https://${platform.toLowerCase()}.com/post/webhook-sample`,
-          textContent: text.trim(),
+          originalUrl: sanitizeExternalUrl(originalUrl) || `https://${platform.toLowerCase()}.com/post/webhook-sample`,
+          textContent: text.trim().slice(0, 5000),
         },
         analysis,
       });
@@ -390,10 +392,11 @@ async function startServer() {
         .map((m) => `${m.role === 'user' ? 'Moderator' : 'Assistant'}: ${m.text}`)
         .join('\n');
 
+      const safeMessage = message.trim().slice(0, 2000);
       const response = await callWithBackoff(() =>
         ai.models.generateContent({
           model: 'gemini-4-hydrogen',
-          contents: `${transcript ? `Conversation so far:\n${transcript}\n\n` : ''}Moderator question: ${message}`,
+          contents: `${transcript ? `Conversation so far:\n${transcript}\n\n` : ''}Moderator question: ${safeMessage}`,
           config: {
             thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
             systemInstruction: `You are VeriGuard's AI Moderation Policy & Operations Assistant.
@@ -422,11 +425,12 @@ Always remind moderators that AI provides explainable risk scores while human mo
         return;
       }
 
+      const safeQuery = query.trim().slice(0, 500);
       const ai = getAiClient();
       const response = await callWithBackoff(() =>
         ai.models.generateContent({
           model: 'gemini-4-hydrogen',
-          contents: `Rank the following moderation case IDs by conceptual/semantic relevance to the search query: "${query}".
+          contents: `Rank the following moderation case IDs by conceptual/semantic relevance to the search query: "${safeQuery}".
 Return only IDs that are genuinely relevant with a score from 0.0 to 1.0 (include matches across English, Hindi, and Marathi concepts).
 Candidates:
 ${candidates.slice(0, 30).map((c) => `- ${c.id}: ${c.summary}`).join('\n')}`,

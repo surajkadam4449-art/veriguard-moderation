@@ -57,4 +57,4 @@ Create local bcrypt-hashed users in PostgreSQL `users` table during local develo
 - **Moderator**: `moderator@veriguard.local` (role: `moderator`)
 - **Standard User**: `member@veriguard.local` (role: `user`)
 
-> Note: In the live AI Studio web application, authentication uses verified Google Sign-In via Firebase Auth (`semester53rd@gmail.com` is provisioned as Admin) alongside an unauthenticated workspace preview mode.
+> Note: In the live AI Studio web application, authentication uses verified Google Sign-In via Firebase Auth (with the configured bootstrap Admin account) alongside an unauthenticated interactive demo mode.

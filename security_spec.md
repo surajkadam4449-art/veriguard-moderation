@@ -12,7 +12,7 @@
 1. **Self-Role Escalation**: User creates `/users/{uid}` with `role: "admin"`.
 2. **Ghost Field Injection**: User creates `/moderationCases/{id}` with extra field `isBypassed: true`.
 3. **Spoofed Author UID**: User creates `/moderationCases/{id}` with `submittedByUid: "another_uid"`.
-4. **Unverified Email Admin Spoof**: Token with `email: "semester53rd@gmail.com"` and `email_verified: false` writes `/admins/{uid}`.
+4. **Unverified Email Admin Spoof**: Token with bootstrap admin `email` and `email_verified: false` writes `/admins/{uid}`.
 5. **Cross-User PII Read**: Non-owner user reads `/users/{otherUid}/private/info`.
 6. **Direct Client Status Tampering**: Non-moderator user updates `/moderationCases/{id}` to `status: "approved"`.
 7. **Immutable Timestamp Forgery**: User submits `createdAt: "2020-01-01T00:00:00Z"` instead of `request.time`.

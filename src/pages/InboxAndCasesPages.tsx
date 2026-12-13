@@ -12,7 +12,7 @@ import {
 } from 'lucide-react';
 import { useModeration } from '../context/ModerationContext';
 import { TRANSLATIONS } from '../i18n/translations';
-import { computeSemanticScore } from '../utils/moderationLogic';
+import { computeSemanticScore, sanitizeExternalUrl } from '../utils/moderationLogic';
 import type { ModerationCase, ModerationStatus, PlatformName, RiskLevel } from '../types/moderation';
 
 function riskTextStyle(level: RiskLevel): string {
@@ -472,17 +472,21 @@ export function UnifiedInboxPage() {
                     direct link below for manual moderation on the native platform.
                   </p>
                 )}
-                {activeCase.originalUrl && (
-                  <a
-                    href={activeCase.originalUrl}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="inline-flex items-center gap-1 text-blue-700 font-medium hover:underline"
-                  >
-                    Open Original {activeCase.platform} Content
-                    <ExternalLink className="w-3 h-3" />
-                  </a>
-                )}
+                {(() => {
+                  const safeOriginalUrl = sanitizeExternalUrl(activeCase.originalUrl);
+                  if (!safeOriginalUrl) return null;
+                  return (
+                    <a
+                      href={safeOriginalUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1 text-blue-700 font-medium hover:underline"
+                    >
+                      Open Original {activeCase.platform} Content
+                      <ExternalLink className="w-3 h-3" />
+                    </a>
+                  );
+                })()}
               </div>
 
               {/* Human Moderator Final Decision Buttons */}
